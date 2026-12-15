@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>myQR – QR Code Generator</title>
+<meta name="description" content="Create QR codes for free: no ads, no watermark, no account. Everything runs in your browser and works offline.">
+<style>
+  :root{
+    --bg:#101820; --card:#182635; --card2:#1f3348; --text:#f2f5f7; --muted:#9fb3c8;
+    --orange:#f59e0b; --teal:#14b8a6; --border:#2b435c; --danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;max-width:880px;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--orange),var(--teal));display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#101820}
+  h1{font-size:24px;margin:0}
+  .tagline{color:var(--muted);font-size:14px;margin:2px 0 0}
+  select,textarea{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:15px;font-family:inherit}
+  main{max-width:880px;margin:0 auto;padding:0 20px 32px;display:grid;gap:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px}
+  label.lbl{display:block;font-size:14px;color:var(--muted);margin:0 0 6px}
+  textarea{width:100%;min-height:76px;resize:vertical;background:var(--card2)}
+  .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:6px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-top:16px}
+  .grid select{width:100%}
+  input[type=color]{width:100%;height:40px;border:1px solid var(--border);border-radius:8px;background:var(--card2);padding:4px;cursor:pointer}
+  .preview{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:20px}
+  canvas#qr{width:min(320px,80vw);height:auto;border-radius:12px;background:#fff}
+  .empty{color:var(--muted);font-size:15px;text-align:center;padding:36px 10px;border:1px dashed var(--border);border-radius:12px;width:min(320px,80vw)}
+  .controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+  button{cursor:pointer;border:1px solid var(--border);background:var(--card2);color:var(--text);border-radius:10px;padding:10px 18px;font-size:16px}
+  button:hover{filter:brightness(1.15)}
+  button.primary{background:var(--teal);color:#06231f;font-weight:800;border-color:var(--teal)}
+  button:disabled{opacity:.45;cursor:default;filter:none}
+  .msg{min-height:20px;text-align:center;color:var(--teal);font-size:14px;margin:12px 0 0}
+  .msg.warn{color:var(--orange)}
+  .msg.error{color:var(--danger)}
+  .note{color:var(--muted);font-size:13px;text-align:center;margin:8px 0 0}
+  footer{max-width:880px;margin:0 auto;padding:0 20px 36px;color:var(--muted);font-size:14px;text-align:center;display:grid;gap:8px}
+  footer a{color:var(--orange)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">QR</div>
+    <div>
+      <h1>myQR</h1>
+      <p class="tagline" data-i18n="tagline">QR codes without ads or watermark – right in your browser.</p>
+    </div>
+  </div>
+  <select id="lang" aria-label="Language">
+    <option value="en">English</option>
+    <option value="de">Deutsch</option>
+    <option value="es">Español</option>
+    <option value="fr">Français</option>
+    <option value="it">Italiano</option>
+    <option value="zh">中文</option>
+    <option value="hi">हिन्दी</option>
+    <option value="ru">Русский</option>
+  </select>
+</header>
+
+<main>
+  <section class="card">
+    <label class="lbl" for="text" data-i18n="textLabel">Text or link</label>
+    <textarea id="text" data-i18n-ph="placeholder" placeholder="https://example.com" autocomplete="off" spellcheck="false"></textarea>
+    <div class="meta">
+      <span id="byteCount"></span>
+      <span id="versionInfo"></span>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label class="lbl" for="size" data-i18n="size">Image size (PNG)</label>
+        <select id="size">
+          <option value="256">256 × 256</option>
+          <option value="512" selected>512 × 512</option>
+          <option value="768">768 × 768</option>
+          <option value="1024">1024 × 1024</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl" for="ec" data-i18n="ec">Error correction</label>
+        <select id="ec">
+          <option value="L" data-i18n="ecL">L – low (~7%)</option>
+          <option value="M" selected data-i18n="ecM">M – medium (~15%)</option>
+          <option value="Q" data-i18n="ecQ">Q – quartile (~25%)</option>
+          <option value="H" data-i18n="ecH">H – high (~30%)</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl" for="fg" data-i18n="fg">Foreground</label>
+        <input type="color" id="fg" value="#000000">
+      </div>
+      <div>
+        <label class="lbl" for="bg" data-i18n="bg">Background</label>
+        <input type="color" id="bg" value="#ffffff">
+      </div>
+    </div>
+
+    <div class="preview">
+      <canvas id="qr" width="512" height="512" hidden></canvas>
+      <div class="empty" id="empty" data-i18n="empty">Type something above – your QR code appears here.</div>
+    </div>
+
+    <div class="controls">
+      <button id="downloadBtn" class="primary" data-i18n="download" disabled>Download PNG</button>
+      <button id="copyBtn" data-i18n="copy" disabled>Copy image</button>
+    </div>
+    <p class="msg" id="msg"></p>
+    <p class="note" data-i18n="note">Dark on light scans best. Your text is never saved or sent anywhere – only the settings above stay in your browser.</p>
+  </section>
+</main>
+
+<footer>
+  <div><span data-i18n="free">Free little tool by Every-Soft. No account, works offline, your data stays in your browser.</span></div>
+  <div><a href="https://www.paypal.me/MLehnen611" target="_blank" rel="noopener" data-i18n="donate">Support Every-Soft via PayPal</a> · MIT License</div>
+</footer>
+
+<script>
+"use strict";
+/* =====================================================================
+   QR-CORE-START
+   Compact QR Code generator written for myQR (Every-Soft, MIT).
+   Byte mode (UTF-8), versions 1-10, error correction levels L/M/Q/H.
+   No external library: Reed-Solomon over GF(256), block interleaving,
+   mask evaluation and format/version information follow ISO/IEC 18004.
+   ===================================================================== */
+const QR_ECC_PER_BLOCK = {           // index: version - 1
+  L:[7,10,15,20,26,18,20,24,30,18],
+  M:[10,16,26,18,24,16,18,22,22,26],
+  Q:[13,22,18,26,18,24,18,22,20,24],
+  H:[17,28,22,16,22,28,26,26,24,28]
+};
+const QR_NUM_BLOCKS = {              // index: version - 1
+  L:[1,1,1,1,1,2,2,2,2,4],
+  M:[1,1,1,2,2,4,4,4,5,5],
+  Q:[1,1,2,2,4,4,6,6,8,8],
+  H:[1,1,2,4,4,4,5,6,8,8]
+};
+const QR_ALIGN_CENTERS = [           // index: version - 1
+  [],[6,18],[6,22],[6,26],[6,30],[6,34],
+  [6,22,38],[6,24,42],[6,26,46],[6,28,50]
+];
+const QR_EC_FORMAT_BITS = {L:1, M:0, Q:3, H:2};
+
+function qrRawDataModules(version){
+  let result = (16 * version + 128) * version + 64;
+  if(version >= 2){
+    const numAlign = Math.floor(version / 7) + 2;
+    result -= (25 * numAlign - 10) * numAlign - 55;
+    if(version >= 7) result -= 36;
+  }
+  return result;
+}
+function qrDataCodewords(version, ec){
+  return Math.floor(qrRawDataModules(version) / 8)
+       - QR_ECC_PER_BLOCK[ec][version - 1] * QR_NUM_BLOCKS[ec][version - 1];
+}
+function qrMaxBytes(ec){             // byte-mode capacity of version 10
+  return qrDataCodewords(10, ec) - 3; // 4 mode bits + 16 length bits, padded
+}
+function qrRsMultiply(x, y){         // GF(256), primitive polynomial 0x11D
+  let z = 0;
+  for(let i = 7; i >= 0; i--){
+    z = (z << 1) ^ ((z >>> 7) * 0x11D);
+    if(((y >>> i) & 1) !== 0) z ^= x;
+  }
+  return z;
+}
+function qrRsDivisor(degree){
+  const result = new Array(degree).fill(0);
+  result[degree - 1] = 1;
+  let root = 1;
+  for(let i = 0; i < degree; i++){
+    for(let j = 0; j < result.length; j++){
+      result[j] = qrRsMultiply(result[j], root);
+      if(j + 1 < result.length) result[j] ^= result[j + 1];
+    }
+    root = qrRsMultiply(root, 0x02);
+  }
+  return result;
+}
+function qrRsRemainder(data, divisor){
+  const result = new Array(divisor.length).fill(0);
+  for(const b of data){
+    const factor = b ^ result.shift();
+    result.push(0);
+    divisor.forEach((coef, i) => { result[i] ^= qrRsMultiply(coef, factor); });
+  }
+  return result;
+}
+function qrGetBit(x, i){ return ((x >>> i) & 1) !== 0; }
+
+function qrEncodeDataCodewords(bytes, version, ec){
+  const capacityBits = qrDataCodewords(version, ec) * 8;
+  const bits = [];
+  const pushBits = (val, len) => {
+    for(let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+  };
+  pushBits(0x4, 4);                              // byte mode
+  pushBits(bytes.length, version <= 9 ? 8 : 16); // length
+  for(const b of bytes) pushBits(b, 8);
+  pushBits(0, Math.min(4, capacityBits - bits.length)); // terminator
+  pushBits(0, (8 - bits.length % 8) % 8);               // align to byte
+  for(let pad = 0xEC; bits.length < capacityBits; pad ^= 0xEC ^ 0x11)
+    pushBits(pad, 8);
+  const codewords = [];
+  for(let i = 0; i < bits.length; i += 8){
+    let byte = 0;
+    for(let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+    codewords.push(byte);
+  }
+  return codewords;
+}
+
+function qrAddEccAndInterleave(data, version, ec){
+  const numBlocks = QR_NUM_BLOCKS[ec][version - 1];
+  const eccPerBlock = QR_ECC_PER_BLOCK[ec][version - 1];
+  const rawCodewords = Math.floor(qrRawDataModules(version) / 8);
+  const numShortBlocks = numBlocks - rawCodewords % numBlocks;
+  const shortBlockLen = Math.floor(rawCodewords / numBlocks);
+  const divisor = qrRsDivisor(eccPerBlock);
+  const blocks = [];
+  let k = 0;
+  for(let i = 0; i < numBlocks; i++){
+    const datLen = shortBlockLen - eccPerBlock + (i >= numShortBlocks ? 1 : 0);
+    const block = data.slice(k, k + datLen);
+    k += datLen;
+    const ecc = qrRsRemainder(block, divisor);
+    if(i < numShortBlocks) block.push(0); // placeholder, skipped when interleaving
+    blocks.push(block.concat(ecc));
+  }
+  const result = [];
+  for(let i = 0; i < blocks[0].length; i++){
+    blocks.forEach((block, j) => {
+      if(i !== shortBlockLen - eccPerBlock || j >= numShortBlocks)
+        result.push(block[i]);
+    });
+  }
+  return result;
+}
+
+function qrDrawFunctionPatterns(version, ec){
+  const size = version * 4 + 17;
+  const modules = Array.from({length:size}, () => new Array(size).fill(false));
+  const isFunction = Array.from({length:size}, () => new Array(size).fill(false));
+  const set = (x, y, dark) => {
+    if(0 <= x && x < size && 0 <= y && y < size){
+      modules[y][x] = dark;
+      isFunction[y][x] = true;
+    }
+  };
+  // Timing patterns
+  for(let i = 0; i < size; i++){
+    set(6, i, i % 2 === 0);
+    set(i, 6, i % 2 === 0);
+  }
+  // Finder patterns with separators
+  const finder = (cx, cy) => {
+    for(let dy = -4; dy <= 4; dy++)
+      for(let dx = -4; dx <= 4; dx++){
+        const dist = Math.max(Math.abs(dx), Math.abs(dy));
+        set(cx + dx, cy + dy, dist !== 2 && dist !== 4);
+      }
+  };
+  finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+  // Alignment patterns
+  const centers = QR_ALIGN_CENTERS[version - 1];
+  centers.forEach((cy, i) => centers.forEach((cx, j) => {
+    if((i === 0 && j === 0) || (i === 0 && j === centers.length - 1) ||
+       (i === centers.length - 1 && j === 0)) return; // overlaps a finder
+    for(let dy = -2; dy <= 2; dy++)
+      for(let dx = -2; dx <= 2; dx++)
+        set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }));
+  // Reserve format bits (filled in per mask) and draw version info
+  qrDrawFormatBits(modules, isFunction, ec, 0);
+  if(version >= 7){
+    let rem = version;
+    for(let i = 0; i < 12; i++)
+      rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+    const bits = version << 12 | rem;
+    for(let i = 0; i < 18; i++){
+      const bit = qrGetBit(bits, i);
+      set(size - 11 + i % 3, Math.floor(i / 3), bit);
+      set(Math.floor(i / 3), size - 11 + i % 3, bit);
+    }
+  }
+  return {modules, isFunction};
+}
+
+function qrDrawFormatBits(modules, isFunction, ec, mask){
+  const size = modules.length;
+  const data = QR_EC_FORMAT_BITS[ec] << 3 | mask;
+  let rem = data;
+  for(let i = 0; i < 10; i++)
+    rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  const bits = (data << 10 | rem) ^ 0x5412;
+  const set = (x, y, dark) => { modules[y][x] = dark; isFunction[y][x] = true; };
+  for(let i = 0; i <= 5; i++) set(8, i, qrGetBit(bits, i));
+  set(8, 7, qrGetBit(bits, 6));
+  set(8, 8, qrGetBit(bits, 7));
+  set(7, 8, qrGetBit(bits, 8));
+  for(let i = 9; i < 15; i++) set(14 - i, 8, qrGetBit(bits, i));
+  for(let i = 0; i < 8; i++) set(size - 1 - i, 8, qrGetBit(bits, i));
+  for(let i = 8; i < 15; i++) set(8, size - 15 + i, qrGetBit(bits, i));
+  set(8, size - 8, true); // dark module
+}
+
+function qrMaskApplies(mask, x, y){
+  switch(mask){
+    case 0: return (x + y) % 2 === 0;
+    case 1: return y % 2 === 0;
+    case 2: return x % 3 === 0;
+    case 3: return (x + y) % 3 === 0;
+    case 4: return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0;
+    case 5: return x * y % 2 + x * y % 3 === 0;
+    case 6: return (x * y % 2 + x * y % 3) % 2 === 0;
+    case 7: return ((x + y) % 2 + x * y % 3) % 2 === 0;
+  }
+  return false;
+}
+
+function qrPlaceData(modules, isFunction, codewords, mask){
+  const size = modules.length;
+  let i = 0; // bit index
+  for(let right = size - 1; right >= 1; right -= 2){
+    if(right === 6) right = 5; // skip vertical timing column
+    for(let vert = 0; vert < size; vert++){
+      for(let j = 0; j < 2; j++){
+        const x = right - j;
+        const upward = ((right + 1) & 2) === 0;
+        const y = upward ? size - 1 - vert : vert;
+        if(!isFunction[y][x]){
+          let dark = false;
+          if(i < codewords.length * 8)
+            dark = qrGetBit(codewords[i >>> 3], 7 - (i & 7));
+          if(qrMaskApplies(mask, x, y)) dark = !dark;
+          modules[y][x] = dark;
+          i++;
+        }
+      }
+    }
+  }
+}
+
+function qrPenalty(modules){
+  const size = modules.length;
+  let result = 0;
+  const runPenalty = line => {
+    let penalty = 0, runColor = line[0], runLen = 1;
+    for(let i = 1; i < line.length; i++){
+      if(line[i] === runColor) runLen++;
+      else{
+        if(runLen >= 5) penalty += runLen - 2; // 3 + (len - 5)
+        runColor = line[i]; runLen = 1;
+      }
+    }
+    if(runLen >= 5) penalty += runLen - 2;
+    return penalty;
+  };
+  const patternPenalty = line => {
+    const s = line.map(d => d ? "1" : "0").join("");
+    let penalty = 0;
+    for(let i = 0; i + 11 <= s.length; i++){
+      const w = s.slice(i, i + 11);
+      if(w === "10111010000" || w === "00001011101") penalty += 40;
+    }
+    return penalty;
+  };
+  for(let y = 0; y < size; y++){
+    result += runPenalty(modules[y]) + patternPenalty(modules[y]);
+    const column = modules.map(row => row[y]);
+    result += runPenalty(column) + patternPenalty(column);
+  }
+  for(let y = 0; y < size - 1; y++)
+    for(let x = 0; x < size - 1; x++){
+      const c = modules[y][x];
+      if(c === modules[y][x + 1] && c === modules[y + 1][x] && c === modules[y + 1][x + 1])
+        result += 3;
+    }
+  let dark = 0;
+  modules.forEach(row => row.forEach(c => { if(c) dark++; }));
+  const total = size * size;
+  const k = Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1;
+  result += Math.max(0, k) * 10;
+  return result;
+}
+
+/* Returns {version, size, mask, modules} with modules[y][x] === true for
+   dark modules, or null if the text does not fit (version 10 maximum). */
+function qrEncode(text, ec){
+  const bytes = Array.from(new TextEncoder().encode(text));
+  let version = 0;
+  for(let v = 1; v <= 10; v++){
+    const neededBits = 4 + (v <= 9 ? 8 : 16) + bytes.length * 8;
+    if(neededBits <= qrDataCodewords(v, ec) * 8){ version = v; break; }
+  }
+  if(version === 0) return null;
+  const data = qrEncodeDataCodewords(bytes, version, ec);
+  const codewords = qrAddEccAndInterleave(data, version, ec);
+  let best = null;
+  for(let mask = 0; mask < 8; mask++){
+    const drawn = qrDrawFunctionPatterns(version, ec);
+    qrPlaceData(drawn.modules, drawn.isFunction, codewords, mask);
+    qrDrawFormatBits(drawn.modules, drawn.isFunction, ec, mask);
+    const penalty = qrPenalty(drawn.modules);
+    if(best === null || penalty < best.penalty)
+      best = {version, size: drawn.modules.length, mask, modules: drawn.modules, penalty};
+  }
+  return best;
+}
+/* QR-CORE-END */
+
+const I18N = {
+  en:{tagline:"QR codes without ads or watermark – right in your browser.",textLabel:"Text or link",placeholder:"https://example.com",size:"Image size (PNG)",ec:"Error correction",ecL:"L – low (~7%)",ecM:"M – medium (~15%)",ecQ:"Q – quartile (~25%)",ecH:"H – high (~30%)",fg:"Foreground",bg:"Background",empty:"Type something above – your QR code appears here.",download:"Download PNG",copy:"Copy image",note:"Dark on light scans best. Your text is never saved or sent anywhere – only the settings above stay in your browser.",free:"Free little tool by Every-Soft. No account, works offline, your data stays in your browser.",donate:"Support Every-Soft via PayPal",bytes:"{n} of max. {max} bytes",version:"Version {v} · {n} × {n} modules",tooLong:"Too long for one QR code at this error correction level (max. {max} bytes). Shorten the text or pick a lower level.",copied:"Image copied – paste it anywhere.",copyFail:"Copying is not possible here – please use the download instead.",contrast:"Warning: low contrast or light on dark – many scanners will struggle with this."},
+  de:{tagline:"QR-Codes ohne Werbung und Wasserzeichen – direkt im Browser.",textLabel:"Text oder Link",placeholder:"https://beispiel.de",size:"Bildgröße (PNG)",ec:"Fehlerkorrektur",ecL:"L – niedrig (~7 %)",ecM:"M – mittel (~15 %)",ecQ:"Q – Quartil (~25 %)",ecH:"H – hoch (~30 %)",fg:"Vordergrund",bg:"Hintergrund",empty:"Oben etwas eingeben – dein QR-Code erscheint hier.",download:"PNG herunterladen",copy:"Bild kopieren",note:"Dunkel auf hell scannt am besten. Dein Text wird nie gespeichert oder irgendwohin gesendet – nur die Einstellungen oben bleiben in deinem Browser.",free:"Kostenloses kleines Tool von Every-Soft. Kein Konto, funktioniert offline, deine Daten bleiben in deinem Browser.",donate:"Every-Soft per PayPal unterstützen",bytes:"{n} von max. {max} Bytes",version:"Version {v} · {n} × {n} Module",tooLong:"Zu lang für einen QR-Code auf dieser Fehlerkorrektur-Stufe (max. {max} Bytes). Text kürzen oder niedrigere Stufe wählen.",copied:"Bild kopiert – überall einfügbar.",copyFail:"Kopieren geht hier nicht – bitte stattdessen herunterladen.",contrast:"Achtung: wenig Kontrast oder hell auf dunkel – viele Scanner haben damit Probleme."},
+  es:{tagline:"Códigos QR sin publicidad ni marca de agua, en tu navegador.",textLabel:"Texto o enlace",placeholder:"https://ejemplo.com",size:"Tamaño de imagen (PNG)",ec:"Corrección de errores",ecL:"L – baja (~7 %)",ecM:"M – media (~15 %)",ecQ:"Q – cuartil (~25 %)",ecH:"H – alta (~30 %)",fg:"Primer plano",bg:"Fondo",empty:"Escribe algo arriba y tu código QR aparecerá aquí.",download:"Descargar PNG",copy:"Copiar imagen",note:"Oscuro sobre claro se escanea mejor. Tu texto nunca se guarda ni se envía a ningún sitio: solo los ajustes de arriba quedan en tu navegador.",free:"Pequeña herramienta gratuita de Every-Soft. Sin cuenta, funciona sin conexión, tus datos quedan en tu navegador.",donate:"Apoyar a Every-Soft vía PayPal",bytes:"{n} de máx. {max} bytes",version:"Versión {v} · {n} × {n} módulos",tooLong:"Demasiado largo para un código QR con este nivel de corrección (máx. {max} bytes). Acorta el texto o elige un nivel menor.",copied:"Imagen copiada: pégala donde quieras.",copyFail:"Aquí no se puede copiar; usa la descarga.",contrast:"Aviso: poco contraste o claro sobre oscuro; muchos escáneres tendrán problemas."},
+  fr:{tagline:"Des QR codes sans pub ni filigrane, directement dans ton navigateur.",textLabel:"Texte ou lien",placeholder:"https://exemple.fr",size:"Taille de l'image (PNG)",ec:"Correction d'erreurs",ecL:"L – faible (~7 %)",ecM:"M – moyenne (~15 %)",ecQ:"Q – quartile (~25 %)",ecH:"H – élevée (~30 %)",fg:"Premier plan",bg:"Arrière-plan",empty:"Tape quelque chose ci-dessus : ton QR code apparaît ici.",download:"Télécharger le PNG",copy:"Copier l'image",note:"Sombre sur clair se scanne le mieux. Ton texte n'est jamais enregistré ni envoyé : seuls les réglages ci-dessus restent dans ton navigateur.",free:"Petit outil gratuit d'Every-Soft. Sans compte, fonctionne hors ligne, tes données restent dans ton navigateur.",donate:"Soutenir Every-Soft via PayPal",bytes:"{n} sur max. {max} octets",version:"Version {v} · {n} × {n} modules",tooLong:"Trop long pour un QR code à ce niveau de correction (max. {max} octets). Raccourcis le texte ou choisis un niveau plus bas.",copied:"Image copiée : colle-la où tu veux.",copyFail:"Copie impossible ici, utilise plutôt le téléchargement.",contrast:"Attention : faible contraste ou clair sur sombre, beaucoup de scanners auront du mal."},
+  it:{tagline:"Codici QR senza pubblicità né filigrana, nel tuo browser.",textLabel:"Testo o link",placeholder:"https://esempio.it",size:"Dimensione immagine (PNG)",ec:"Correzione degli errori",ecL:"L – bassa (~7%)",ecM:"M – media (~15%)",ecQ:"Q – quartile (~25%)",ecH:"H – alta (~30%)",fg:"Primo piano",bg:"Sfondo",empty:"Scrivi qualcosa qui sopra: il tuo codice QR apparirà qui.",download:"Scarica PNG",copy:"Copia immagine",note:"Scuro su chiaro si scansiona meglio. Il tuo testo non viene mai salvato né inviato: solo le impostazioni qui sopra restano nel browser.",free:"Piccolo strumento gratuito di Every-Soft. Nessun account, funziona offline, i tuoi dati restano nel browser.",donate:"Supporta Every-Soft via PayPal",bytes:"{n} di max. {max} byte",version:"Versione {v} · {n} × {n} moduli",tooLong:"Troppo lungo per un codice QR a questo livello di correzione (max. {max} byte). Accorcia il testo o scegli un livello inferiore.",copied:"Immagine copiata: incollala dove vuoi.",copyFail:"Qui non si può copiare: usa il download.",contrast:"Attenzione: poco contrasto o chiaro su scuro, molti scanner faranno fatica."},
+  zh:{tagline:"无广告、无水印的二维码——就在你的浏览器里生成。",textLabel:"文本或链接",placeholder:"https://example.com",size:"图片尺寸 (PNG)",ec:"纠错级别",ecL:"L – 低（约 7%）",ecM:"M – 中（约 15%）",ecQ:"Q – 四分位（约 25%）",ecH:"H – 高（约 30%）",fg:"前景色",bg:"背景色",empty:"在上方输入内容，二维码会显示在这里。",download:"下载 PNG",copy:"复制图片",note:"深色配浅底最容易扫描。你的文本不会被保存或发送到任何地方，只有上方设置会留在浏览器中。",free:"Every-Soft 的免费小工具。无需账号，可离线使用，数据只保存在你的浏览器中。",donate:"通过 PayPal 支持 Every-Soft",bytes:"{n} / 最多 {max} 字节",version:"版本 {v} · {n} × {n} 模块",tooLong:"在此纠错级别下内容太长，无法生成一个二维码（最多 {max} 字节）。请缩短文本或选择更低级别。",copied:"图片已复制，可粘贴到任何地方。",copyFail:"此处无法复制，请改用下载。",contrast:"警告：对比度太低或浅色配深底，许多扫描器会难以识别。"},
+  hi:{tagline:"बिना विज्ञापन और वॉटरमार्क के QR कोड – सीधे आपके ब्राउज़र में।",textLabel:"टेक्स्ट या लिंक",placeholder:"https://example.com",size:"छवि आकार (PNG)",ec:"त्रुटि सुधार",ecL:"L – निम्न (~7%)",ecM:"M – मध्यम (~15%)",ecQ:"Q – चतुर्थक (~25%)",ecH:"H – उच्च (~30%)",fg:"अग्रभूमि",bg:"पृष्ठभूमि",empty:"ऊपर कुछ लिखें – आपका QR कोड यहाँ दिखेगा।",download:"PNG डाउनलोड करें",copy:"छवि कॉपी करें",note:"हल्के पर गहरा सबसे अच्छे से स्कैन होता है। आपका टेक्स्ट कभी सहेजा या कहीं भेजा नहीं जाता – केवल ऊपर की सेटिंग्स आपके ब्राउज़र में रहती हैं।",free:"Every-Soft का मुफ़्त छोटा टूल। कोई खाता नहीं, ऑफ़लाइन काम करता है, आपका डेटा आपके ब्राउज़र में रहता है।",donate:"PayPal से Every-Soft का समर्थन करें",bytes:"{n} / अधिकतम {max} बाइट",version:"संस्करण {v} · {n} × {n} मॉड्यूल",tooLong:"इस त्रुटि-सुधार स्तर पर एक QR कोड के लिए बहुत लंबा है (अधिकतम {max} बाइट)। टेक्स्ट छोटा करें या निम्न स्तर चुनें।",copied:"छवि कॉपी हो गई – कहीं भी चिपकाएँ।",copyFail:"यहाँ कॉपी संभव नहीं है – कृपया डाउनलोड का उपयोग करें।",contrast:"चेतावनी: कम कंट्रास्ट या गहरे पर हल्का – कई स्कैनरों को इससे परेशानी होगी।"},
+  ru:{tagline:"QR-коды без рекламы и водяных знаков — прямо в вашем браузере.",textLabel:"Текст или ссылка",placeholder:"https://example.com",size:"Размер изображения (PNG)",ec:"Коррекция ошибок",ecL:"L – низкая (~7%)",ecM:"M – средняя (~15%)",ecQ:"Q – квартиль (~25%)",ecH:"H – высокая (~30%)",fg:"Передний план",bg:"Фон",empty:"Введите что-нибудь выше — QR-код появится здесь.",download:"Скачать PNG",copy:"Копировать изображение",note:"Тёмное на светлом сканируется лучше всего. Ваш текст никогда не сохраняется и никуда не отправляется — в браузере остаются только настройки выше.",free:"Бесплатный маленький инструмент Every-Soft. Без аккаунта, работает офлайн, данные остаются в вашем браузере.",donate:"Поддержать Every-Soft через PayPal",bytes:"{n} из макс. {max} байт",version:"Версия {v} · {n} × {n} модулей",tooLong:"Слишком длинно для одного QR-кода на этом уровне коррекции (макс. {max} байт). Сократите текст или выберите уровень ниже.",copied:"Изображение скопировано — вставьте куда угодно.",copyFail:"Здесь копирование недоступно — воспользуйтесь скачиванием.",contrast:"Внимание: низкий контраст или светлое на тёмном — многие сканеры будут испытывать трудности."}
+};
+const KEY = "myqr-v1";
+const $ = id => document.getElementById(id);
+let store = load();
+let current = null; // last qrEncode result
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw) return Object.assign({lang:"en",size:512,ec:"M",fg:"#000000",bg:"#ffffff"}, JSON.parse(raw));
+  }catch(e){}
+  return {lang:"en", size:512, ec:"M", fg:"#000000", bg:"#ffffff"};
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){}
+}
+function t(k, vars){
+  let s = (I18N[store.lang] || I18N.en)[k] || I18N.en[k] || k;
+  if(vars) for(const name in vars) s = s.replace("{" + name + "}", vars[name]);
+  return s;
+}
+function applyLang(){
+  document.documentElement.lang = store.lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  $("lang").value = store.lang;
+  render();
+}
+function luminance(hex){
+  const c = [1,3,5].map(i => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function setMsg(text, kind){
+  const msg = $("msg");
+  msg.textContent = text;
+  msg.className = "msg" + (kind ? " " + kind : "");
+}
+function draw(){
+  const canvas = $("qr");
+  const px = store.size;
+  canvas.width = px;
+  canvas.height = px;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = store.bg;
+  ctx.fillRect(0, 0, px, px);
+  if(!current) return;
+  const n = current.size;
+  const quiet = 4; // quiet zone in modules, required for reliable scanning
+  const total = n + quiet * 2;
+  ctx.fillStyle = store.fg;
+  for(let y = 0; y < n; y++)
+    for(let x = 0; x < n; x++){
+      if(!current.modules[y][x]) continue;
+      const x0 = Math.round((x + quiet) * px / total);
+      const x1 = Math.round((x + quiet + 1) * px / total);
+      const y0 = Math.round((y + quiet) * px / total);
+      const y1 = Math.round((y + quiet + 1) * px / total);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+}
+function render(){
+  const text = $("text").value;
+  const byteLen = new TextEncoder().encode(text).length;
+  $("byteCount").textContent = t("bytes", {n: byteLen, max: qrMaxBytes(store.ec)});
+  current = text ? qrEncode(text, store.ec) : null;
+  const ok = current !== null;
+  $("qr").hidden = !ok;
+  $("empty").hidden = ok || text !== "";
+  $("downloadBtn").disabled = !ok;
+  $("copyBtn").disabled = !ok;
+  $("versionInfo").textContent = ok
+    ? t("version", {v: current.version, n: current.size}) : "";
+  if(text && !ok){
+    setMsg(t("tooLong", {max: qrMaxBytes(store.ec)}), "error");
+  }else if(ok){
+    const lf = luminance(store.fg), lb = luminance(store.bg);
+    const ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
+    if(ratio < 3 || lf > lb) setMsg(t("contrast"), "warn");
+    else setMsg("");
+  }else{
+    setMsg("");
+  }
+  draw();
+}
+
+$("lang").addEventListener("change", e => { store.lang = e.target.value; save(); applyLang(); });
+$("text").addEventListener("input", render);
+$("size").addEventListener("change", e => { store.size = Number(e.target.value); save(); draw(); });
+$("ec").addEventListener("change", e => { store.ec = e.target.value; save(); render(); });
+$("fg").addEventListener("input", e => { store.fg = e.target.value; save(); render(); });
+$("bg").addEventListener("input", e => { store.bg = e.target.value; save(); render(); });
+$("downloadBtn").addEventListener("click", () => {
+  $("qr").toBlob(blob => {
+    if(!blob) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "myqr.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, "image/png");
+});
+$("copyBtn").addEventListener("click", async () => {
+  try{
+    if(!navigator.clipboard || typeof ClipboardItem === "undefined") throw new Error("unsupported");
+    const blob = await new Promise(resolve => $("qr").toBlob(resolve, "image/png"));
+    if(!blob) throw new Error("no blob");
+    await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]);
+    setMsg(t("copied"));
+  }catch(e){
+    setMsg(t("copyFail"), "warn");
+  }
+});
+
+// Restore saved settings (text itself is intentionally not stored)
+$("size").value = String(store.size);
+$("ec").value = store.ec;
+$("fg").value = store.fg;
+$("bg").value = store.bg;
+applyLang();
+</script>
+</body>
+</html>
