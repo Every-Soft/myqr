@@ -443,7 +443,7 @@ function save(){
 }
 function t(k, vars){
   let s = (I18N[store.lang] || I18N.en)[k] || I18N.en[k] || k;
-  if(vars) for(const name in vars) s = s.replace("{" + name + "}", vars[name]);
+  if(vars) for(const name in vars) s = s.split("{" + name + "}").join(vars[name]);
   return s;
 }
 function applyLang(){
